@@ -32,12 +32,12 @@ class DashLights_Widget {
 	}
 
 	/**
-	 * Loads the stylesheet on the dashboard and the settings page only.
+	 * Loads the stylesheet only where DashLights shows: the dashboard (for people who see the widget) and its settings page.
 	 *
 	 * @param string $hook Current admin page.
 	 */
 	public static function styles( $hook ) {
-		if ( in_array( $hook, array( 'index.php', 'settings_page_' . DashLights_Settings::PAGE ), true ) ) {
+		if ( current_user_can( 'manage_options' ) && in_array( $hook, array( 'index.php', 'settings_page_' . DashLights_Settings::PAGE ), true ) ) {
 			wp_enqueue_style( 'dashlights', DASHLIGHTS_URL . 'assets/admin.css', array(), DASHLIGHTS_VERSION );
 		}
 	}

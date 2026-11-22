@@ -16,7 +16,7 @@ DashLights puts one simple answer on your WordPress dashboard: is anything about
 
 It checks four things once a day and shows each one as a green, yellow, or red light:
 
-* **Domain renewal.** When your domain name expires. Let it lapse and your website and email stop working.
+* **Domain renewal.** When your domain name expires. Let it lapse and your website and email stop working. You choose how DashLights finds the date: turn on the daily lookup in Settings → DashLights, or type the date in yourself.
 * **Security certificate.** When the certificate that keeps your site on https expires. Let it lapse and visitors see a security warning.
 * **Updates.** How many WordPress, plugin, and theme updates are waiting.
 * **Backups.** When your last backup ran, if you use UpdraftPlus.
@@ -31,10 +31,14 @@ DashLights is free and made by [CKreative Digital](https://ckreativedigital.com/
 
 == External services ==
 
-To find your domain's renewal date, DashLights uses RDAP, the public lookup service run by domain registries.
+DashLights contacts no outside service unless you turn on the domain renewal lookup. It is off by default.
+
+If you turn it on in Settings → DashLights, DashLights looks up your domain's renewal date once a day through RDAP, the public lookup service run by domain registries:
 
 * **IANA RDAP bootstrap file** (`https://data.iana.org/rdap/dns.json`). Downloaded about once a month to find which registry handles your domain ending (.com, .org, and so on). Nothing about your site is sent. IANA is run by ICANN: [terms of service](https://www.icann.org/privacy/tos), [privacy policy](https://www.icann.org/privacy/policy).
-* **Your domain registry's RDAP server** (for example, Verisign for .com). Contacted once a day with your domain name only, to read its expiration date. Each registry publishes its own terms; IANA lists every registry and its contact details in the [Root Zone Database](https://www.iana.org/domains/root/db).
+* **Your domain registry's RDAP server** (for example, Verisign for .com). Contacted once a day with your domain name only, to read its expiration date. Like any web request, the registry can see your site's server address. Each registry publishes its own terms; IANA lists every registry and its contact details in the [Root Zone Database](https://www.iana.org/domains/root/db).
+
+If you leave the lookup off, you can type your renewal date in instead, and DashLights still reminds you before it expires.
 
 To read your security certificate, DashLights connects to your own website over https. No other site is contacted.
 
@@ -45,13 +49,17 @@ DashLights does not track you, collect statistics, or send any information to CK
 1. Install DashLights from Plugins → Add New, or upload the `dashlights` folder to `/wp-content/plugins/`.
 2. Activate it.
 3. Go to your Dashboard. The first check runs within a minute.
-4. Optional: go to Settings → DashLights to change who gets reminder emails.
+4. Go to Settings → DashLights to turn on the domain renewal lookup (or enter your renewal date) and choose who gets reminder emails.
 
 == Frequently Asked Questions ==
 
-= DashLights says it couldn't find my domain's renewal date. =
+= Why doesn't DashLights show my domain's renewal date? =
 
-Some domain endings, mostly country domains, don't offer a public lookup. Go to Settings → DashLights and enter the date yourself. You'll find it in your account with the company you registered the domain with.
+The lookup is off until you turn it on, because it contacts your domain registry. Go to Settings → DashLights and either turn on the lookup or enter the date yourself. You'll find the date in your account with the company you registered the domain with.
+
+= The lookup is on, but it couldn't find my renewal date. =
+
+Some domain endings, mostly country domains, don't offer a public lookup. Enter the date yourself in Settings → DashLights.
 
 = My domain renews automatically. Will I still get emails? =
 

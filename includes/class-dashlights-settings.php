@@ -33,9 +33,10 @@ class DashLights_Settings {
 	 */
 	public static function defaults() {
 		return array(
-			'recipient'   => '',
-			'reminders'   => 1,
-			'domain_date' => '',
+			'recipient'     => '',
+			'reminders'     => 1,
+			'domain_lookup' => 0,
+			'domain_date'   => '',
 		);
 	}
 
@@ -102,6 +103,7 @@ class DashLights_Settings {
 
 		add_settings_field( 'dashlights_recipient', __( 'Send reminders to', 'dashlights' ), array( __CLASS__, 'field_recipient' ), self::PAGE, 'dashlights_main', array( 'label_for' => 'dashlights_recipient' ) );
 		add_settings_field( 'dashlights_reminders', __( 'Reminder emails', 'dashlights' ), array( __CLASS__, 'field_reminders' ), self::PAGE, 'dashlights_main', array( 'label_for' => 'dashlights_reminders' ) );
+		add_settings_field( 'dashlights_domain_lookup', __( 'Domain renewal lookup', 'dashlights' ), array( __CLASS__, 'field_domain_lookup' ), self::PAGE, 'dashlights_main', array( 'label_for' => 'dashlights_domain_lookup' ) );
 		add_settings_field( 'dashlights_domain_date', __( 'Domain renewal date (optional)', 'dashlights' ), array( __CLASS__, 'field_domain_date' ), self::PAGE, 'dashlights_main', array( 'label_for' => 'dashlights_domain_date' ) );
 	}
 
@@ -124,6 +126,8 @@ class DashLights_Settings {
 
 		$clean['reminders'] = empty( $input['reminders'] ) ? 0 : 1;
 
+		$clean['domain_lookup'] = empty( $input['domain_lookup'] ) ? 0 : 1;
+
 		$date = isset( $input['domain_date'] ) ? sanitize_text_field( $input['domain_date'] ) : '';
 		if ( '' !== $date ) {
 			$parsed = DateTime::createFromFormat( '!Y-m-d', $date, new DateTimeZone( 'UTC' ) );
@@ -138,16 +142,20 @@ class DashLights_Settings {
 	}
 
 	/**
-	 * Re-checks the domain after settings change, so a new manual date shows right away.
+	 * Re-checks the domain after the lookup setting or the manual date changes, so the result shows right away.
+	 * This only contacts the registry if the owner has just turned the lookup on.
 	 *
 	 * @param mixed $old_value Previous value.
 	 * @param mixed $new_value New value.
 	 */
 	public static function after_save( $old_value, $new_value ) {
-		$old_date = is_array( $old_value ) && isset( $old_value['domain_date'] ) ? $old_value['domain_date'] : '';
-		$new_date = is_array( $new_value ) && isset( $new_value['domain_date'] ) ? $new_value['domain_date'] : '';
-		if ( $old_date !== $new_date ) {
-			DashLights_Checks::refresh( array( 'domain' ) );
+		foreach ( array( 'domain_lookup', 'domain_date' ) as $key ) {
+			$old = is_array( $old_value ) && isset( $old_value[ $key ] ) ? (string) $old_value[ $key ] : '';
+			$new = is_array( $new_value ) && isset( $new_value[ $key ] ) ? (string) $new_value[ $key ] : '';
+			if ( $old !== $new ) {
+				DashLights_Checks::refresh( array( 'domain' ) );
+				return;
+			}
 		}
 	}
 
@@ -210,6 +218,20 @@ class DashLights_Settings {
 	}
 
 	/**
+	 * Domain lookup opt-in field. Off by default: nothing is sent anywhere until the owner turns it on.
+	 */
+	public static function field_domain_lookup() {
+		$settings = self::get();
+		printf(
+			'<label><input type="checkbox" id="dashlights_domain_lookup" name="%1$s[domain_lookup]" value="1" %2$s /> %3$s</label>',
+			esc_attr( self::OPTION ),
+			checked( 1, (int) $settings['domain_lookup'], false ),
+			esc_html__( 'Look up my domain\'s renewal date once a day', 'dashlights' )
+		);
+		echo '<p class="description">' . esc_html__( "Off until you turn it on. When on, DashLights asks your domain registry for the renewal date, using the public lookup service listed by IANA. Only your domain name is sent. Like any web request, the registry can see your site's server address.", 'dashlights' ) . '</p>';
+	}
+
+	/**
 	 * Manual domain date field.
 	 */
 	public static function field_domain_date() {
@@ -219,7 +241,7 @@ class DashLights_Settings {
 			esc_attr( self::OPTION ),
 			esc_attr( $settings['domain_date'] )
 		);
-		echo '<p class="description">' . esc_html__( "Only needed if DashLights can't find it on its own. Find this in your domain registrar account.", 'dashlights' ) . '</p>';
+		echo '<p class="description">' . esc_html__( "Use this instead of the lookup, or if the lookup can't find your date. Find it in your domain registrar account.", 'dashlights' ) . '</p>';
 	}
 
 	/**

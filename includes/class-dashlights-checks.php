@@ -157,17 +157,29 @@ class DashLights_Checks {
 			);
 		}
 
-		$lookup = self::rdap_expiration( $host );
-		if ( $lookup ) {
-			return self::grade_domain( $lookup['expires'], 'lookup', $lookup['domain'] );
+		$settings = DashLights_Settings::get();
+
+		// The registry lookup only runs if the owner has turned it on in settings.
+		if ( ! empty( $settings['domain_lookup'] ) ) {
+			$lookup = self::rdap_expiration( $host );
+			if ( $lookup ) {
+				return self::grade_domain( $lookup['expires'], 'lookup', $lookup['domain'] );
+			}
 		}
 
-		$settings = DashLights_Settings::get();
 		if ( '' !== $settings['domain_date'] ) {
 			$manual = strtotime( $settings['domain_date'] . ' 23:59:59 UTC' );
 			if ( $manual ) {
 				return self::grade_domain( $manual, 'manual', $host );
 			}
+		}
+
+		if ( empty( $settings['domain_lookup'] ) ) {
+			return array(
+				'status' => self::UNKNOWN,
+				'reason' => 'lookup_off',
+				'domain' => $host,
+			);
 		}
 
 		return array(
@@ -351,8 +363,13 @@ class DashLights_Checks {
 
 		$errno  = 0;
 		$errstr = '';
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a blocked connection is an expected outcome, reported as "couldn't check".
-		$client = @stream_socket_client( 'ssl://' . $host . ':' . $port, $errno, $errstr, 10, STREAM_CLIENT_CONNECT, $context );
+
+		// A blocked or failed connection is an expected outcome, reported as "couldn't check", so its PHP warning
+		// is caught here instead of reaching the error log.
+		set_error_handler( array( __CLASS__, 'ignore_connection_warning' ), E_WARNING ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- scoped to this one call and restored right after.
+		$client = stream_socket_client( 'ssl://' . $host . ':' . $port, $errno, $errstr, 10, STREAM_CLIENT_CONNECT, $context );
+		restore_error_handler();
+
 		if ( ! $client ) {
 			return array(
 				'status' => self::UNKNOWN,
@@ -387,6 +404,15 @@ class DashLights_Checks {
 			'status'  => $status,
 			'expires' => $expires,
 		);
+	}
+
+	/**
+	 * Swallows the warning PHP raises when the certificate connection fails.
+	 *
+	 * @return bool
+	 */
+	public static function ignore_connection_warning() {
+		return true;
 	}
 
 	// Updates.
@@ -559,6 +585,10 @@ class DashLights_Checks {
 			case 'domain':
 				if ( 'local' === $reason ) {
 					$out['text'] = __( "This site isn't on a public domain yet, so there's nothing to look up.", 'dashlights' );
+				} elseif ( 'lookup_off' === $reason ) {
+					$out['text']      = __( 'Turn on the renewal lookup, or enter your renewal date, to track when your domain expires.', 'dashlights' );
+					$out['link']      = $settings;
+					$out['link_text'] = __( 'Set it up', 'dashlights' );
 				} elseif ( self::UNKNOWN === $status ) {
 					$out['text']      = __( "We couldn't find your domain's renewal date.", 'dashlights' );
 					$out['link']      = $settings;

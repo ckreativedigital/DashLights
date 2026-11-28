@@ -1,0 +1,34 @@
+# Updates the WordPress.org listing artwork (banner, icon, screenshots) without a new plugin version.
+#
+# Put the files in the .wordpress-org folder (banner-772x250.png, banner-1544x500.png,
+# icon-128x128.png, icon-256x256.png, screenshot-1.png, screenshot-2.png) and push to main.
+# This runs automatically when anything in that folder changes, or by hand from
+# Actions → "Update WordPress.org assets" → Run workflow.
+#
+# Only works after the first release (1.0.0) is on WordPress.org.
+
+name: Update WordPress.org assets
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.wordpress-org/**'
+
+jobs:
+  assets:
+    name: Push assets to WordPress.org
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Update WordPress.org assets
+        uses: 10up/action-wordpress-plugin-asset-update@stable
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: dashlights
+          IGNORE_OTHER_FILES: true

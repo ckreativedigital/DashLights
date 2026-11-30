@@ -21,6 +21,8 @@ class DashLights_Checks {
 	const BOOTSTRAP_KEY = 'dashlights_rdap_bootstrap';
 	const BOOTSTRAP_URL = 'https://data.iana.org/rdap/dns.json';
 
+	const SNAPSHOT_OPTION = 'snapshot_latest_backup';
+
 	/**
 	 * Whether an updates re-check is already queued for the end of this request.
 	 *
@@ -42,6 +44,75 @@ class DashLights_Checks {
 		// After a plugin or theme is deleted (its waiting update goes away with it).
 		add_action( 'deleted_plugin', array( __CLASS__, 'queue_updates_refresh' ) );
 		add_action( 'deleted_theme', array( __CLASS__, 'queue_updates_refresh' ) );
+
+		// Snapshot (WPMU DEV) saves the ID of each new backup here, but no date. Note when it changes.
+		add_action( 'add_option_' . self::SNAPSHOT_OPTION, array( __CLASS__, 'snapshot_backup_added' ), 10, 2 );
+		add_action( 'update_option_' . self::SNAPSHOT_OPTION, array( __CLASS__, 'snapshot_backup_updated' ), 10, 2 );
+	}
+
+	/**
+	 * Snapshot saved its first backup ID.
+	 *
+	 * @param string $option Option name.
+	 * @param mixed  $value  New backup ID.
+	 */
+	public static function snapshot_backup_added( $option, $value ) {
+		self::record_snapshot_backup( $value, time() );
+	}
+
+	/**
+	 * Snapshot saved a new backup ID, so a backup just ran.
+	 *
+	 * @param mixed $old_value Previous backup ID.
+	 * @param mixed $value     New backup ID.
+	 */
+	public static function snapshot_backup_updated( $old_value, $value ) {
+		if ( $old_value !== $value ) {
+			self::record_snapshot_backup( $value, time() );
+		}
+	}
+
+	/**
+	 * Stores the latest Snapshot backup ID with the time DashLights saw it, then refreshes the Backups light.
+	 *
+	 * @param mixed    $id   Backup ID.
+	 * @param int|null $time When it ran, or null if unknown (first time DashLights sees it).
+	 */
+	public static function record_snapshot_backup( $id, $time ) {
+		if ( ! is_string( $id ) || '' === $id ) {
+			return;
+		}
+		$data             = self::data();
+		$data['snapshot'] = array(
+			'id'   => $id,
+			'time' => null === $time ? null : (int) $time,
+		);
+		self::save( $data );
+		self::queue_backups_refresh();
+	}
+
+	/**
+	 * Whether a backups re-check is already queued for the end of this request.
+	 *
+	 * @var bool
+	 */
+	protected static $backups_queued = false;
+
+	/**
+	 * Queues one backups re-check for the end of the request. Local only.
+	 */
+	public static function queue_backups_refresh() {
+		if ( ! self::$backups_queued ) {
+			self::$backups_queued = true;
+			add_action( 'shutdown', array( __CLASS__, 'refresh_backups' ) );
+		}
+	}
+
+	/**
+	 * Re-runs only the backups check.
+	 */
+	public static function refresh_backups() {
+		self::refresh( array( 'backups' ) );
 	}
 
 	/**
@@ -104,15 +175,21 @@ class DashLights_Checks {
 	 * @return array Results keyed by check.
 	 */
 	public static function refresh( $only = null ) {
-		$data = self::data();
-		$keys = null === $only ? self::keys() : array_intersect( self::keys(), (array) $only );
+		$keys    = null === $only ? self::keys() : array_intersect( self::keys(), (array) $only );
+		$results = array();
 
 		foreach ( $keys as $key ) {
 			$result = call_user_func( array( __CLASS__, 'check_' . $key ) );
 			// Null means the check has no reliable data right now; keep the last result.
 			if ( null !== $result ) {
-				$data['results'][ $key ] = $result;
+				$results[ $key ] = $result;
 			}
+		}
+
+		// Read stored data after the checks, since a check may save its own notes (the backups check does).
+		$data = self::data();
+		foreach ( $results as $key => $result ) {
+			$data['results'][ $key ] = $result;
 		}
 
 		if ( null === $only ) {
@@ -556,6 +633,39 @@ class DashLights_Checks {
 			);
 		}
 
+		// Snapshot (WPMU DEV) stores only the newest backup's ID, not its date. DashLights records the time it sees
+		// a new ID (see init()). This daily comparison catches a change the hook missed, to within a day.
+		$snapshot_pending = false;
+		$snapshot_id      = get_option( self::SNAPSHOT_OPTION );
+		if ( is_string( $snapshot_id ) && '' !== $snapshot_id ) {
+			$data  = self::data();
+			$known = isset( $data['snapshot'] ) && is_array( $data['snapshot'] ) ? $data['snapshot'] : array();
+			if ( ! isset( $known['id'] ) ) {
+				// First time DashLights sees Snapshot: a backup exists, but when it ran is unknown.
+				$data['snapshot'] = array(
+					'id'   => $snapshot_id,
+					'time' => null,
+				);
+				self::save( $data );
+				$known = $data['snapshot'];
+			} elseif ( $known['id'] !== $snapshot_id ) {
+				$data['snapshot'] = array(
+					'id'   => $snapshot_id,
+					'time' => time(),
+				);
+				self::save( $data );
+				$known = $data['snapshot'];
+			}
+			if ( ! empty( $known['time'] ) ) {
+				$found[] = array(
+					'time'   => (int) $known['time'],
+					'source' => 'Snapshot',
+				);
+			} else {
+				$snapshot_pending = true;
+			}
+		}
+
 		/**
 		 * Lets other code report a backup DashLights can't see on its own.
 		 *
@@ -576,7 +686,7 @@ class DashLights_Checks {
 		if ( ! $latest ) {
 			return array(
 				'status' => self::UNKNOWN,
-				'reason' => 'none',
+				'reason' => $snapshot_pending ? 'snapshot_pending' : 'none',
 			);
 		}
 
@@ -742,7 +852,9 @@ class DashLights_Checks {
 				break;
 
 			case 'backups':
-				if ( self::UNKNOWN === $status ) {
+				if ( 'snapshot_pending' === $reason ) {
+					$out['text'] = __( 'Snapshot is backing up this site. DashLights will show the date after its next backup.', 'dashlights' );
+				} elseif ( self::UNKNOWN === $status ) {
 					$out['text'] = __( "We can't see a backup plugin. Your host may back up your site, so check with them.", 'dashlights' );
 				} else {
 					$out['text'] = sprintf(

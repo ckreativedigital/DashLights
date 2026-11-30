@@ -4,7 +4,7 @@ Tags: dashboard, domain, ssl, updates, backup
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,7 +19,7 @@ It checks four things once a day and shows each one as a green, yellow, or red l
 * **Domain renewal.** When your domain name expires. Let it lapse and your website and email stop working. You choose how DashLights finds the date: turn on the daily lookup in Settings → DashLights, or type the date in yourself.
 * **Security certificate.** When the certificate that keeps your site on https expires. Let it lapse and visitors see a security warning.
 * **Updates.** How many WordPress, plugin, and theme updates are waiting.
-* **Backups.** When your last backup ran, if you use UpdraftPlus.
+* **Backups.** When your last backup ran, if you use UpdraftPlus or Snapshot (WPMU DEV).
 
 The light at the top shows the most urgent one. No technical terms, no scores, no settings to learn.
 
@@ -69,6 +69,10 @@ Yes. The registry only shows the new date after the renewal goes through, so Das
 
 Some hosts block a website from connecting to itself. Your certificate is probably fine. Your host can confirm when it expires.
 
+= I use Snapshot, but DashLights doesn't show a backup date yet. =
+
+Snapshot stores the ID of your newest backup on your site, but not its date. DashLights notes the time whenever that ID changes, so the date appears after Snapshot's next backup. If you back up daily, that's within a day.
+
 = It says it can't see a backup plugin, but my host backs up my site. =
 
 That's common. Backups your host makes happen outside WordPress, where DashLights can't see them. Ask your host how often they back up and how long they keep backups.
@@ -87,6 +91,9 @@ No. The domain and certificate checks run once a day in the background. The upda
 2. Settings → DashLights.
 
 == Changelog ==
+
+= 1.0.3 =
+* Backups: DashLights now reads Snapshot (WPMU DEV) backups. The date appears after Snapshot's next backup.
 
 = 1.0.2 =
 * The Updates light now stays current: it re-checks after any plugin, theme, or WordPress update (including automatic ones), whenever WordPress refreshes its list of available updates, and each time the dashboard loads.

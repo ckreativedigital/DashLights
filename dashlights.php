@@ -37,6 +37,7 @@ add_action( 'plugins_loaded', 'dashlights_init' );
  */
 function dashlights_init() {
 	DashLights_Reminders::init();
+	DashLights_Checks::init();
 
 	if ( is_admin() ) {
 		DashLights_Settings::init();

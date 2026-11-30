@@ -79,7 +79,7 @@ Only users who can manage the site (administrators).
 
 = Does it slow down my site? =
 
-No. The checks run once a day in the background, and nothing loads on the pages your visitors see.
+No. The domain and certificate checks run once a day in the background. The updates check only reads information already on your site, so it runs instantly. Nothing loads on the pages your visitors see.
 
 == Screenshots ==
 
@@ -90,6 +90,7 @@ No. The checks run once a day in the background, and nothing loads on the pages 
 
 = 1.0.1 =
 * Saving settings now runs a fresh check right away, including the first time you save. Turning on the domain lookup shows your renewal date without waiting for the next daily check.
+* The Updates light now stays current: it re-checks after any plugin, theme, or WordPress update (including automatic ones), whenever WordPress refreshes its list of available updates, and each time the dashboard loads.
 
 = 1.0.0 =
 * First release.

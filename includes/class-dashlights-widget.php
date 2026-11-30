@@ -46,6 +46,11 @@ class DashLights_Widget {
 	 * Renders the widget.
 	 */
 	public static function render() {
+		// The updates check is local and instant, so run it fresh whenever the widget is shown.
+		if ( ! empty( DashLights_Checks::data()['results'] ) ) {
+			DashLights_Checks::refresh_updates();
+		}
+
 		$data    = DashLights_Checks::data();
 		$results = $data['results'];
 

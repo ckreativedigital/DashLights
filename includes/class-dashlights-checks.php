@@ -22,6 +22,47 @@ class DashLights_Checks {
 	const BOOTSTRAP_URL = 'https://data.iana.org/rdap/dns.json';
 
 	/**
+	 * Whether an updates re-check is already queued for the end of this request.
+	 *
+	 * @var bool
+	 */
+	protected static $updates_queued = false;
+
+	/**
+	 * Registers hooks that keep the Updates light current. Runs on every request, so background
+	 * (automatic) updates are caught too.
+	 */
+	public static function init() {
+		// After a plugin, theme, or WordPress update, whether clicked or automatic.
+		add_action( 'upgrader_process_complete', array( __CLASS__, 'queue_updates_refresh' ) );
+		// After WordPress refreshes its list of available updates.
+		add_action( 'set_site_transient_update_plugins', array( __CLASS__, 'queue_updates_refresh' ) );
+		add_action( 'set_site_transient_update_themes', array( __CLASS__, 'queue_updates_refresh' ) );
+		add_action( 'set_site_transient_update_core', array( __CLASS__, 'queue_updates_refresh' ) );
+		// After a plugin or theme is deleted (its waiting update goes away with it).
+		add_action( 'deleted_plugin', array( __CLASS__, 'queue_updates_refresh' ) );
+		add_action( 'deleted_theme', array( __CLASS__, 'queue_updates_refresh' ) );
+	}
+
+	/**
+	 * Queues one updates re-check for the end of the request, after WordPress has finished clearing its
+	 * caches. Several updates in one request still trigger only one re-check. Local only: no outside requests.
+	 */
+	public static function queue_updates_refresh() {
+		if ( ! self::$updates_queued ) {
+			self::$updates_queued = true;
+			add_action( 'shutdown', array( __CLASS__, 'refresh_updates' ) );
+		}
+	}
+
+	/**
+	 * Re-runs only the updates check.
+	 */
+	public static function refresh_updates() {
+		self::refresh( array( 'updates' ) );
+	}
+
+	/**
 	 * Check keys in display order.
 	 *
 	 * @return string[]
@@ -67,7 +108,11 @@ class DashLights_Checks {
 		$keys = null === $only ? self::keys() : array_intersect( self::keys(), (array) $only );
 
 		foreach ( $keys as $key ) {
-			$data['results'][ $key ] = call_user_func( array( __CLASS__, 'check_' . $key ) );
+			$result = call_user_func( array( __CLASS__, 'check_' . $key ) );
+			// Null means the check has no reliable data right now; keep the last result.
+			if ( null !== $result ) {
+				$data['results'][ $key ] = $result;
+			}
 		}
 
 		if ( null === $only ) {
@@ -428,13 +473,46 @@ class DashLights_Checks {
 		$themes  = get_site_transient( 'update_themes' );
 		$core    = get_site_transient( 'update_core' );
 
-		$plugin_count = ( is_object( $plugins ) && ! empty( $plugins->response ) && is_array( $plugins->response ) ) ? count( $plugins->response ) : 0;
-		$theme_count  = ( is_object( $themes ) && ! empty( $themes->response ) && is_array( $themes->response ) ) ? count( $themes->response ) : 0;
+		// Right after an update, WordPress deletes its update list and rebuilds it on the next admin page load
+		// or scheduled check. Until then, keep the last result rather than show an empty list as "all clear".
+		// The rebuild fires a hook that re-runs this check.
+		$stored = self::data();
+		if ( ( ! is_object( $plugins ) || ! is_object( $themes ) || ! is_object( $core ) ) && ! empty( $stored['results']['updates'] ) ) {
+			return null;
+		}
+
+		// WordPress's update list can lag a moment behind an update, so compare against what's installed.
+		$plugin_count = 0;
+		if ( is_object( $plugins ) && ! empty( $plugins->response ) && is_array( $plugins->response ) ) {
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+			wp_cache_delete( 'plugins', 'plugins' );
+			$installed = get_plugins();
+			foreach ( $plugins->response as $file => $update ) {
+				$new = is_object( $update ) && isset( $update->new_version ) ? (string) $update->new_version : '';
+				if ( isset( $installed[ $file ]['Version'] ) && '' !== $new && version_compare( $installed[ $file ]['Version'], $new, '<' ) ) {
+					++$plugin_count;
+				}
+			}
+		}
+
+		$theme_count = 0;
+		if ( is_object( $themes ) && ! empty( $themes->response ) && is_array( $themes->response ) ) {
+			foreach ( $themes->response as $stylesheet => $update ) {
+				$new   = is_array( $update ) && isset( $update['new_version'] ) ? (string) $update['new_version'] : '';
+				$theme = wp_get_theme( $stylesheet );
+				if ( '' !== $new && $theme->exists() && version_compare( (string) $theme->get( 'Version' ), $new, '<' ) ) {
+					++$theme_count;
+				}
+			}
+		}
 
 		$core_waiting = false;
 		if ( is_object( $core ) && ! empty( $core->updates ) && is_array( $core->updates ) ) {
+			$current = (string) get_bloginfo( 'version' );
 			foreach ( $core->updates as $update ) {
-				if ( isset( $update->response ) && 'upgrade' === $update->response ) {
+				if ( isset( $update->response, $update->current ) && 'upgrade' === $update->response && version_compare( $current, (string) $update->current, '<' ) ) {
 					$core_waiting = true;
 					break;
 				}
@@ -457,6 +535,7 @@ class DashLights_Checks {
 			'core'    => $core_waiting,
 		);
 	}
+
 
 	// Backups.
 

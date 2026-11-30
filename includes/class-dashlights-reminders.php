@@ -171,12 +171,22 @@ class DashLights_Reminders {
 				$domain,
 				$days
 			);
-			$body = sprintf(
-				/* translators: 1: domain name, 2: date */
-				__( "Your domain %1\$s expires on %2\$s.\n\nIf it's set to renew automatically, you don't need to do anything. If not, renew it with the company you registered it with before that date, or your website and email will stop working.", 'dashlights' ),
-				$domain,
-				$date
-			);
+			if ( ! empty( $result['registrar'] ) ) {
+				$body = sprintf(
+					/* translators: 1: domain name, 2: date, 3: registrar company name */
+					__( "Your domain %1\$s expires on %2\$s.\n\nIf it's set to renew automatically, you don't need to do anything. If not, renew it with %3\$s before that date, or your website and email will stop working.", 'dashlights' ),
+					$domain,
+					$date,
+					rtrim( $result['registrar'], '. ' )
+				);
+			} else {
+				$body = sprintf(
+					/* translators: 1: domain name, 2: date */
+					__( "Your domain %1\$s expires on %2\$s.\n\nIf it's set to renew automatically, you don't need to do anything. If not, renew it with the company you registered it with before that date, or your website and email will stop working.", 'dashlights' ),
+					$domain,
+					$date
+				);
+			}
 		} elseif ( $expired ) {
 			/* translators: %s: site address */
 			$subject = sprintf( __( 'The security certificate for %s has expired', 'dashlights' ), $site );

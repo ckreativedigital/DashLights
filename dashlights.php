@@ -3,7 +3,7 @@
  * Plugin Name:       DashLights
  * Plugin URI:        https://github.com/ckreativedigital/DashLights
  * Description:       Plain-English status lights on your dashboard: domain and security certificate renewal dates, waiting updates, and recent backups, with reminder emails before anything expires.
- * Version:           1.0.3
+ * Version:           1.1.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            CKreative Digital
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DASHLIGHTS_VERSION', '1.0.3' );
+define( 'DASHLIGHTS_VERSION', '1.1.0' );
 define( 'DASHLIGHTS_FILE', __FILE__ );
 define( 'DASHLIGHTS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DASHLIGHTS_URL', plugin_dir_url( __FILE__ ) );

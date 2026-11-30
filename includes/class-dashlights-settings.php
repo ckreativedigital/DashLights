@@ -24,6 +24,7 @@ class DashLights_Settings {
 		add_action( 'add_option_' . self::OPTION, array( __CLASS__, 'after_first_save' ), 10, 2 );
 		add_action( 'update_option_' . self::OPTION, array( __CLASS__, 'after_save' ), 10, 2 );
 		add_action( 'admin_post_dashlights_check_now', array( __CLASS__, 'handle_check_now' ) );
+		add_action( 'admin_post_dashlights_test_email', array( __CLASS__, 'handle_test_email' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( DASHLIGHTS_FILE ), array( __CLASS__, 'action_links' ) );
 	}
 
@@ -180,6 +181,78 @@ class DashLights_Settings {
 	}
 
 	/**
+	 * Sends a test email to the reminder address, so the owner knows reminders will arrive.
+	 */
+	public static function handle_test_email() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do that.', 'dashlights' ), 403 );
+		}
+		check_admin_referer( 'dashlights_test_email' );
+
+		$to   = self::recipient();
+		$site = DashLights_Checks::site_host();
+		/* translators: %s: site address */
+		$subject = sprintf( __( 'DashLights test email from %s', 'dashlights' ), $site );
+		$body    = sprintf(
+			/* translators: 1: site address, 2: settings page address */
+			__( "This is a test from DashLights on %1\$s.\n\nIf you're reading this, reminder emails will reach you at this address.\n\nChange where reminders go: %2\$s", 'dashlights' ),
+			$site,
+			admin_url( 'options-general.php?page=' . self::PAGE )
+		);
+
+		$sent = wp_mail( $to, $subject, $body );
+
+		// Shown once on the settings page after the redirect.
+		set_transient(
+			'dashlights_test_email_' . get_current_user_id(),
+			array(
+				'sent' => (bool) $sent,
+				'to'   => $to,
+			),
+			MINUTE_IN_SECONDS
+		);
+
+		wp_safe_redirect( admin_url( 'options-general.php?page=' . self::PAGE ) );
+		exit;
+	}
+
+	/**
+	 * Shows the result of the last test email, once.
+	 */
+	public static function test_email_notice() {
+		$key    = 'dashlights_test_email_' . get_current_user_id();
+		$result = get_transient( $key );
+		if ( ! is_array( $result ) ) {
+			return;
+		}
+		delete_transient( $key );
+
+		if ( ! empty( $result['sent'] ) ) {
+			$class = 'notice-success';
+			/* translators: %s: email address */
+			$text = sprintf( __( "Test email sent to %s. If it hasn't arrived in a few minutes, check your spam folder. If it's not there either, this site may need an email-sending plugin to deliver mail reliably.", 'dashlights' ), $result['to'] );
+		} else {
+			$class = 'notice-error';
+			/* translators: %s: email address */
+			$text = sprintf( __( "WordPress couldn't send the test email to %s. Reminder emails won't arrive until this site can send mail. An email-sending plugin, or your host, can usually fix this.", 'dashlights' ), $result['to'] );
+		}
+		printf( '<div class="notice %1$s"><p>%2$s</p></div>', esc_attr( $class ), esc_html( $text ) );
+	}
+
+	/**
+	 * The "Send a test email" button, as its own small form.
+	 */
+	public static function test_email_button() {
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="dashlights-test-email">
+			<input type="hidden" name="action" value="dashlights_test_email" />
+			<?php wp_nonce_field( 'dashlights_test_email' ); ?>
+			<button type="submit" class="button button-secondary"><?php esc_html_e( 'Send a test email', 'dashlights' ); ?></button>
+		</form>
+		<?php
+	}
+
+	/**
 	 * The "Check now" button, as its own small form.
 	 *
 	 * @param string $button_class Button class.
@@ -258,6 +331,7 @@ class DashLights_Settings {
 		?>
 		<div class="wrap dashlights-settings">
 			<h1><?php esc_html_e( 'DashLights', 'dashlights' ); ?></h1>
+			<?php self::test_email_notice(); ?>
 			<form method="post" action="options.php">
 				<?php
 				settings_fields( self::PAGE );
@@ -265,6 +339,14 @@ class DashLights_Settings {
 				submit_button();
 				?>
 			</form>
+			<hr />
+			<p>
+				<?php
+				/* translators: %s: email address */
+				printf( esc_html__( 'Make sure reminder emails reach %s:', 'dashlights' ), '<strong>' . esc_html( self::recipient() ) . '</strong>' );
+				?>
+			</p>
+			<?php self::test_email_button(); ?>
 			<hr />
 			<p><?php esc_html_e( 'DashLights checks your site once a day. Run the checks again now:', 'dashlights' ); ?></p>
 			<?php self::check_now_button( 'button button-secondary' ); ?>

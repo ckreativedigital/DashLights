@@ -4,7 +4,7 @@ Tags: dashboard, domain, ssl, updates, backup
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,7 +23,7 @@ It checks four things once a day and shows each one as a green, yellow, or red l
 
 The light at the top shows the most urgent one. No technical terms, no scores, no settings to learn.
 
-**Reminder emails.** DashLights emails you 30 and 7 days before your domain expires, and 7 days and 1 day before your security certificate expires. You can change who gets them, or turn them off.
+**Reminder emails.** DashLights emails you 30 and 7 days before your domain expires, and 7 days and 1 day before your security certificate expires. You can change who gets them, turn them off, or send yourself a test email to make sure they arrive.
 
 **What DashLights doesn't do.** It doesn't scan for malware, test your speed, or watch for downtime. A site can't tell you when it's down, because when it's down, it can't send anything. Other tools do those jobs well.
 
@@ -65,6 +65,10 @@ Some domain endings, mostly country domains, don't offer a public lookup. Enter 
 
 Yes. The registry only shows the new date after the renewal goes through, so DashLights can't tell it's set to renew. If you know it is, you can ignore the email or turn reminders off.
 
+= I didn't get the test email. =
+
+Check your spam folder first. If it isn't there, your site probably can't send email on its own, which is common. An email-sending (SMTP) plugin, or your host, can usually fix that. Until then, DashLights' reminder emails won't arrive either.
+
 = It says it couldn't read my security certificate. =
 
 Some hosts block a website from connecting to itself. Your certificate is probably fine. Your host can confirm when it expires.
@@ -92,8 +96,10 @@ No. The domain and certificate checks run once a day in the background. The upda
 
 == Changelog ==
 
-= 1.0.3 =
+= 1.1.0 =
 * Backups: DashLights now reads Snapshot (WPMU DEV) backups. The date appears after Snapshot's next backup.
+* New "Send a test email" button in Settings → DashLights, so you know reminder emails will arrive.
+* With the domain lookup on, DashLights shows who your domain is registered with, and names them in the renewal reminder.
 
 = 1.0.2 =
 * The Updates light now stays current: it re-checks after any plugin, theme, or WordPress update (including automatic ones), whenever WordPress refreshes its list of available updates, and each time the dashboard loads.

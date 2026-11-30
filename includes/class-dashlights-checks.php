@@ -285,7 +285,11 @@ class DashLights_Checks {
 		if ( ! empty( $settings['domain_lookup'] ) ) {
 			$lookup = self::rdap_expiration( $host );
 			if ( $lookup ) {
-				return self::grade_domain( $lookup['expires'], 'lookup', $lookup['domain'] );
+				$graded = self::grade_domain( $lookup['expires'], 'lookup', $lookup['domain'] );
+				if ( '' !== $lookup['registrar'] ) {
+					$graded['registrar'] = $lookup['registrar'];
+				}
+				return $graded;
 			}
 		}
 
@@ -353,7 +357,7 @@ class DashLights_Checks {
 	 * Looks up a domain's expiration date through RDAP.
 	 *
 	 * @param string $host Host name.
-	 * @return array|null { expires: int, domain: string } or null.
+	 * @return array|null { expires: int, domain: string, registrar: string } or null.
 	 */
 	public static function rdap_expiration( $host ) {
 		$labels = explode( '.', $host );
@@ -389,8 +393,9 @@ class DashLights_Checks {
 					$time = strtotime( $event['eventDate'] );
 					if ( $time ) {
 						return array(
-							'expires' => $time,
-							'domain'  => $name,
+							'expires'   => $time,
+							'domain'    => $name,
+							'registrar' => self::rdap_registrar( $body ),
 						);
 					}
 				}
@@ -398,6 +403,32 @@ class DashLights_Checks {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Reads the registrar's name from an RDAP response: the entity with the "registrar" role, its vCard "fn".
+	 *
+	 * @param array $body Decoded RDAP response.
+	 * @return string Registrar name, or '' if not found.
+	 */
+	public static function rdap_registrar( $body ) {
+		if ( empty( $body['entities'] ) || ! is_array( $body['entities'] ) ) {
+			return '';
+		}
+		foreach ( $body['entities'] as $entity ) {
+			if ( ! is_array( $entity ) || empty( $entity['roles'] ) || ! in_array( 'registrar', (array) $entity['roles'], true ) ) {
+				continue;
+			}
+			if ( isset( $entity['vcardArray'][1] ) && is_array( $entity['vcardArray'][1] ) ) {
+				foreach ( $entity['vcardArray'][1] as $field ) {
+					if ( is_array( $field ) && isset( $field[0], $field[3] ) && 'fn' === $field[0] && is_string( $field[3] ) ) {
+						$name = trim( sanitize_text_field( $field[3] ) );
+						return function_exists( 'mb_substr' ) ? mb_substr( $name, 0, 100 ) : substr( $name, 0, 100 );
+					}
+				}
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -801,6 +832,10 @@ class DashLights_Checks {
 							$days
 						);
 					}
+				}
+				if ( ! empty( $result['registrar'] ) && '' !== $out['text'] ) {
+					/* translators: %s: registrar company name, e.g. "GoDaddy.com, LLC" */
+					$out['text'] .= ' ' . sprintf( __( 'Registered with %s.', 'dashlights' ), rtrim( $result['registrar'], '. ' ) );
 				}
 				break;
 

@@ -4,7 +4,7 @@ Tags: dashboard, domain, ssl, updates, backup
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -88,9 +88,11 @@ No. The domain and certificate checks run once a day in the background. The upda
 
 == Changelog ==
 
+= 1.0.2 =
+* The Updates light now stays current: it re-checks after any plugin, theme, or WordPress update (including automatic ones), whenever WordPress refreshes its list of available updates, and each time the dashboard loads.
+
 = 1.0.1 =
 * Saving settings now runs a fresh check right away, including the first time you save. Turning on the domain lookup shows your renewal date without waiting for the next daily check.
-* The Updates light now stays current: it re-checks after any plugin, theme, or WordPress update (including automatic ones), whenever WordPress refreshes its list of available updates, and each time the dashboard loads.
 
 = 1.0.0 =
 * First release.

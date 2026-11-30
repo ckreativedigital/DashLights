@@ -4,7 +4,7 @@ Tags: dashboard, domain, ssl, updates, backup
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -87,6 +87,9 @@ No. The checks run once a day in the background, and nothing loads on the pages 
 2. Settings → DashLights.
 
 == Changelog ==
+
+= 1.0.1 =
+* Saving settings now runs a fresh check right away, including the first time you save. Turning on the domain lookup shows your renewal date without waiting for the next daily check.
 
 = 1.0.0 =
 * First release.

@@ -21,6 +21,7 @@ class DashLights_Settings {
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'add_page' ) );
 		add_action( 'admin_init', array( __CLASS__, 'register' ) );
+		add_action( 'add_option_' . self::OPTION, array( __CLASS__, 'after_first_save' ), 10, 2 );
 		add_action( 'update_option_' . self::OPTION, array( __CLASS__, 'after_save' ), 10, 2 );
 		add_action( 'admin_post_dashlights_check_now', array( __CLASS__, 'handle_check_now' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( DASHLIGHTS_FILE ), array( __CLASS__, 'action_links' ) );
@@ -142,20 +143,23 @@ class DashLights_Settings {
 	}
 
 	/**
-	 * Re-checks the domain after the lookup setting or the manual date changes, so the result shows right away.
-	 * This only contacts the registry if the owner has just turned the lookup on.
+	 * Runs every check after the settings are saved for the first time. On a new install the option doesn't
+	 * exist yet, so WordPress adds it instead of updating it, and only this hook fires.
+	 */
+	public static function after_first_save() {
+		DashLights_Checks::refresh();
+	}
+
+	/**
+	 * Runs every check after any settings change, so the widget reflects it right away. WordPress only calls
+	 * this when the saved value actually changed. The registry is only contacted if the domain lookup is on.
 	 *
 	 * @param mixed $old_value Previous value.
 	 * @param mixed $new_value New value.
 	 */
 	public static function after_save( $old_value, $new_value ) {
-		foreach ( array( 'domain_lookup', 'domain_date' ) as $key ) {
-			$old = is_array( $old_value ) && isset( $old_value[ $key ] ) ? (string) $old_value[ $key ] : '';
-			$new = is_array( $new_value ) && isset( $new_value[ $key ] ) ? (string) $new_value[ $key ] : '';
-			if ( $old !== $new ) {
-				DashLights_Checks::refresh( array( 'domain' ) );
-				return;
-			}
+		if ( $old_value !== $new_value ) {
+			DashLights_Checks::refresh();
 		}
 	}
 

@@ -27,7 +27,7 @@ The light at the top shows the most urgent one. No technical terms, no scores, n
 
 **What DashLights doesn't do.** It doesn't scan for malware, test your speed, or watch for downtime. A site can't tell you when it's down, because when it's down, it can't send anything. Other tools do those jobs well.
 
-DashLights is free and made by [CKreative Digital](https://ckreativedigital.com/), a website care company in Stow, Ohio. There's no account to create and nothing to upgrade.
+DashLights is free and made by CKreative Digital, a website care company in Stow, Ohio. There's no account to create and nothing to upgrade. [Learn more about DashLights](https://ckreativedigital.com/dashlights/).
 
 == External services ==
 
